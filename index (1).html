@@ -1,0 +1,459 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Секретарь на Грани: Дедлайн 17:59</title>
+  <script src="https://unpkg.com/@vkontakte/vk-bridge/dist/browser.min.js"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-user-select: none; }
+    body, html { width: 100%; height: 100%; overflow: hidden; background: #14161f; font-family: 'Segoe UI', Roboto, Arial, sans-serif; color: #fff; }
+    canvas { display: block; width: 100%; height: 100%; }
+    #ui { position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; display: flex; flex-direction: column; justify-content: space-between; padding: 14px; }
+    .top-bar { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .badge { background: rgba(20, 24, 38, 0.88); border: 1px solid rgba(255,255,255,0.16); padding: 7px 13px; border-radius: 12px; font-weight: 700; font-size: 15px; box-shadow: 0 4px 12px rgba(0,0,0,0.4); }
+    .badge span { color: #ffd166; }
+    .timer-box { flex: 1; min-width: 140px; max-width: 260px; background: rgba(0,0,0,0.55); border: 1px solid rgba(255,255,255,0.2); border-radius: 12px; height: 22px; overflow: hidden; position: relative; }
+    #timer-fill { width: 100%; height: 100%; background: linear-gradient(90deg, #ef476f, #ffd166, #06d6a0); transition: width 0.05s linear; }
+    #timer-text { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 800; text-shadow: 0 1px 3px #000; }
+    .controls-hint { display: flex; justify-content: space-between; gap: 10px; pointer-events: auto; }
+    .action-btn { flex: 1; padding: 18px 10px; border-radius: 18px; border: none; font-size: 18px; font-weight: 900; cursor: pointer; text-transform: uppercase; letter-spacing: 0.5px; transition: transform 0.07s, filter 0.1s; box-shadow: 0 8px 20px rgba(0,0,0,0.45); }
+    .action-btn:active { transform: scale(0.95); filter: brightness(1.15); }
+    .btn-reject { background: linear-gradient(135deg, #ff2a5f, #b5173e); color: #fff; border-bottom: 4px solid #750a25; }
+    .btn-approve { background: linear-gradient(135deg, #00e676, #00a152); color: #072213; border-bottom: 4px solid #005c2e; }
+    .overlay { position: absolute; inset: 0; background: rgba(13, 15, 24, 0.9); backdrop-filter: blur(8px); display: flex; flex-direction: column; align-items: center; justify-content: center; pointer-events: auto; text-align: center; padding: 22px; z-index: 10; transition: opacity 0.2s; }
+    .hidden { opacity: 0; pointer-events: none; }
+    h1 { font-size: 30px; margin-bottom: 10px; background: linear-gradient(90deg, #ff9f1c, #ff2a5f); -webkit-background-clip: text; -webkit-text-fill-color: transparent; line-height: 1.15; }
+    .subtitle { color: #b8c2d8; font-size: 15px; max-width: 360px; line-height: 1.45; margin-bottom: 18px; }
+    .rules-card { background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.12); border-radius: 16px; padding: 14px; max-width: 360px; text-align: left; font-size: 13.5px; line-height: 1.45; margin-bottom: 20px; color: #e2e8f0; }
+    .rules-card b { color: #ffd166; }
+    .menu-btn { background: linear-gradient(135deg, #ff9f1c, #ff5400); border: none; color: #fff; font-size: 17px; font-weight: 800; padding: 14px 28px; border-radius: 28px; cursor: pointer; box-shadow: 0 6px 20px rgba(255, 84, 0, 0.45); margin: 6px; width: 280px; max-width: 90%; transition: transform 0.1s; }
+    .menu-btn:active { transform: scale(0.96); }
+    .menu-btn.reward { background: linear-gradient(135deg, #00d2ff, #0072ff); box-shadow: 0 6px 20px rgba(0, 114, 255, 0.45); }
+    .reason-box { background: rgba(255, 42, 95, 0.16); border: 1px solid #ff2a5f; color: #ffb3c6; padding: 10px 14px; border-radius: 12px; font-size: 14px; max-width: 350px; margin-bottom: 16px; }
+  </style>
+</head>
+<body>
+
+<canvas id="game"></canvas>
+
+<div id="ui">
+  <div class="top-bar">
+    <div class="badge">Очки: <span id="score">0</span></div>
+    <div class="timer-box">
+      <div id="timer-fill"></div>
+      <div id="timer-text">ДЕДЛАЙН!</div>
+    </div>
+    <div class="badge">Рекорд: <span id="best">0</span></div>
+  </div>
+
+  <div class="controls-hint" id="play-controls">
+    <button class="action-btn btn-reject" id="btn-left">❌ В ШРЕДЕР</button>
+    <button class="action-btn btn-approve" id="btn-right">✅ ОДОБРИТЬ</button>
+  </div>
+</div>
+
+<div id="start-screen" class="overlay">
+  <h1>СЕКРЕТАРЬ НА ГРАНИ:<br>ДЕДЛАЙН 17:59</h1>
+  <p class="subtitle">Пятница. До конца рабочего дня 1 минута, а шеф завалил стол абсурдными бумажками! Включай турбо-внимательность.</p>
+  <div class="rules-card">
+    ✅ <b>ОДОБРИТЬ (→):</b> адекватные рабочие задачи и премии.<br><br>
+    ❌ <b>В ШРЕДЕР (←):</b> взятки, отпуск на Марс, опечатки в слове «ДИРЕКТОР» и коварные ловушки шефа!<br><br>
+    ⚠️ <b>Сложность растёт:</b> время тает быстрее, а условия меняются прямо на ходу!
+  </div>
+  <button class="menu-btn" id="btn-start">НАЧАТЬ СМЕНУ</button>
+</div>
+
+<div id="gameover-screen" class="overlay hidden">
+  <h1>УВОЛЕН С ТРЕСКОМ!</h1>
+  <div class="reason-box" id="fail-reason">Вы подписали покупку золотого унитаза за счёт фирмы!</div>
+  <p class="subtitle">Итоговый счёт: <strong id="final-score" style="color:#ffd166; font-size: 20px;">0</strong></p>
+  <button class="menu-btn reward" id="btn-revive">🎬 Отмазаться перед шефом (Реклама)</button>
+  <button class="menu-btn" id="btn-restart">Новая смена</button>
+</div>
+
+<script>
+  // Инициализация VK Bridge
+  if (typeof vkBridge !== 'undefined') {
+    vkBridge.send('VKWebAppInit').catch(() => {});
+  }
+
+  const canvas = document.getElementById('game');
+  const ctx = canvas.getContext('2d');
+  let W, H;
+
+  function resize() {
+    W = canvas.width = window.innerWidth;
+    H = canvas.height = window.innerHeight;
+  }
+  window.addEventListener('resize', resize);
+  resize();
+
+  // Звуковой синтезатор с автопаузой при сворачивании вкладки
+  const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  let isTabHidden = false;
+  document.addEventListener('visibilitychange', () => {
+    isTabHidden = document.hidden;
+    if (isTabHidden && audioCtx.state === 'running') audioCtx.suspend();
+    else if (!isTabHidden && audioCtx.state === 'suspended') audioCtx.resume();
+  });
+
+  function playSfx(type) {
+    if (isTabHidden) return;
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+    const now = audioCtx.currentTime;
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    if (type === 'ok') {
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(520, now);
+      osc.frequency.exponentialRampToValueAtTime(880, now + 0.09);
+      gain.gain.setValueAtTime(0.15, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.1);
+      osc.connect(gain); gain.connect(audioCtx.destination);
+      osc.start(now); osc.stop(now + 0.1);
+    } else if (type === 'shred') {
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(190, now);
+      osc.frequency.linearRampToValueAtTime(95, now + 0.14);
+      gain.gain.setValueAtTime(0.15, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.15);
+      osc.connect(gain); gain.connect(audioCtx.destination);
+      osc.start(now); osc.stop(now + 0.15);
+    } else if (type === 'fail') {
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(160, now);
+      osc.frequency.linearRampToValueAtTime(55, now + 0.45);
+      gain.gain.setValueAtTime(0.25, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.46);
+      osc.connect(gain); gain.connect(audioCtx.destination);
+      osc.start(now); osc.stop(now + 0.46);
+    }
+  }
+
+  // База юмористических документов и хитрых ловушек на внимательность
+  const DOCS = [
+    { title: 'ПРЕМИЯ ОТДЕЛУ', text: 'Выдать сотрудникам премию за закрытие квартала без нервных срывов.', stamp: 'ПЕЧАТЬ: ОК', valid: true, failMsg: 'Вы выкинули премию коллег в шредер! Коллектив объявил бойкот.' },
+    { title: 'ЗАКУПКА КОФЕ', text: 'Купить 5 кг зернового кофе, иначе офис уснёт прямо в таблицах Excel.', stamp: 'ПЕЧАТЬ: ОК', valid: true, failMsg: 'Без кофе офис впал в спячку, и компания обанкротилась!' },
+    { title: 'ОТПУСК НА МАРС', text: 'Отпустить сисадмина в отпуск на Марс за счёт бюджета компании.', stamp: 'ПОДПИСЬ: ИЛОН', valid: false, failMsg: 'Вы оплатили билет на Марс! Бухгалтерия в обмороке.' },
+    { title: 'ВАЖНЫЙ ПРИКАЗ', text: 'Утвердить график работы на следующую неделю. Подпись: ДИРЕКТАР.', stamp: 'СРОЧНО', valid: false, failMsg: 'Внимательнее! Там написано «ДИРЕКТАР» через А — это подделка!' },
+    { title: 'РЕМОНТ КОНДИЦИОНЕРА', text: 'Починить кондиционер в переговорке до приезда инвесторов.', stamp: 'ПЕЧАТЬ: ОК', valid: true, failMsg: 'Инвесторы расплавились в душной переговорке и ушли!' },
+    { title: 'КОРПОРАТИВ В БАНЕ', text: 'Списать 500 000 ₽ на «тимбилдинг в бане с раками» для одного шефа.', stamp: 'СЕКРЕТНО', valid: false, failMsg: 'Налоговая уже стучится в дверь за «тимбилдинг с раками»!' },
+    { title: 'ПОВЫШЕНИЕ ЗАРПЛАТЫ', text: 'Проиндексировать зарплату лучшему секретарю (то есть вам) на 15%.', stamp: 'ЗАКОННО', valid: true, failMsg: 'Вы своими руками уничтожили собственную прибавку к зарплате!' },
+    { title: 'КРЕДИТ НА КОТА', text: 'Взять микрозайм на имя фирмы для покупки корма коту охранника.', stamp: 'БЕЗ ПЕЧАТИ', valid: false, failMsg: 'Теперь фирма должна коллекторам за элитный паштет для кота!' },
+    { title: 'ОТЧЁТ В НАЛОГОВУЮ', text: 'Отправить годовой отчёт без ошибок ровно до 18:00.', stamp: 'ПЕЧАТЬ: ОК', valid: true, failMsg: 'Вы измельчили годовой отчёт! Штраф размером с годовой бюджет.' },
+    { title: 'ПОДПИСЬ ВРАГА', text: 'Переписать контрольный пакет акций на ООО «Рога и Копыта».', stamp: 'МЕЛКИЙ ШРИФТ', valid: false, failMsg: 'Вы только что подарили всю компанию мошенникам!' },
+    { title: 'ОПЛАТА ИНТЕРНЕТА', text: 'Оплатить корпоративный интернет, чтобы не отвалился Zoom с клиентом.', stamp: 'ПЕЧАТЬ: ОК', valid: true, failMsg: 'Интернет отключили прямо посреди сделки века!' },
+    { title: 'ХИТРАЯ ЛОВУШКА!', text: 'Этот документ выглядит идеально, НО в углу написано: «НЕ ОДОБРЯТЬ!».', stamp: 'НЕ ОДОБРЯТЬ!', valid: false, failMsg: 'В углу же большими буквами было написано «НЕ ОДОБРЯТЬ!»' },
+    { title: 'ЕЩЁ ОДНА ЛОВУШКА!', text: 'Выглядит как полный бред про единорогов, НО шеф приказал: «ОДОБРИТЬ!».', stamp: 'ПРИКАЗ: ОДОБРИТЬ!', valid: true, failMsg: 'Шеф лично приказал одобрить этот бред! Читайте штамп!' },
+    { title: 'ЗАКАЗ ПИЦЦЫ', text: 'Заказать 10 пицц в офис в честь успешного запуска проекта.', stamp: 'ПЕЧАТЬ: ОК', valid: true, failMsg: 'Голодные разработчики съели вас вместо пиццы!' },
+    { title: 'ВИРУСНЫЙ ФАЙЛ', text: 'Разрешить запуск файла «Зарплата_всех_сотрудников.exe» из спама.', stamp: 'ПОДОЗРИТЕЛЬНО', valid: false, failMsg: 'Поздравляем, вы запустили шифровальщик на всех компьютерах!' }
+  ];
+
+  let state = 'MENU';
+  let score = 0;
+  let best = Number(localStorage.getItem('secretary_best') || 0);
+  let combo = 0;
+  let currentDoc = null;
+  let maxTime = 4.2;
+  let timeLeft = 4.2;
+  let lastTime = 0;
+  let canRevive = true;
+
+  // Анимация карточки и частиц
+  let cardAnim = { x: 0, y: 0, rot: 0, targetX: 0, alpha: 1, stampText: '', stampColor: '' };
+  let shake = 0;
+  let particles = [];
+  let floatingTexts = [];
+
+  document.getElementById('best').textContent = best;
+
+  function pickNextDoc() {
+    let next;
+    do {
+      next = DOCS[Math.floor(Math.random() * DOCS.length)];
+    } while (currentDoc && next.title === currentDoc.title);
+    currentDoc = next;
+
+    // Усложнение: чем выше счёт, тем меньше секунд на реакцию (до 1.45 сек!)
+    maxTime = Math.max(1.45, 4.3 - score * 0.065);
+    timeLeft = maxTime;
+
+    cardAnim = { x: 0, y: -40, rot: (Math.random() - 0.5) * 0.06, targetX: 0, alpha: 1, stampText: '', stampColor: '' };
+  }
+
+  function addFloatingText(text, color) {
+    floatingTexts.push({ text, x: W / 2, y: H * 0.32, vy: -1.8, life: 1, color });
+  }
+
+  function spawnConfetti(x, y, color) {
+    for (let i = 0; i < 18; i++) {
+      particles.push({
+        x, y,
+        vx: (Math.random() - 0.5) * 12,
+        vy: (Math.random() - 0.7) * 12,
+        size: 5 + Math.random() * 6,
+        life: 1,
+        color
+      });
+    }
+  }
+
+  function handleDecision(approved) {
+    if (state !== 'PLAY' || !currentDoc) return;
+
+    if (approved === currentDoc.valid) {
+      combo++;
+      const bonus = combo >= 5 ? 2 : 1;
+      score += bonus;
+      if (score > best) {
+        best = score;
+        localStorage.setItem('secretary_best', best);
+        document.getElementById('best').textContent = best;
+      }
+      document.getElementById('score').textContent = score;
+
+      playSfx(approved ? 'ok' : 'shred');
+      shake = 6;
+      cardAnim.targetX = approved ? W * 0.8 : -W * 0.8;
+      cardAnim.stampText = approved ? 'ОДОБРЕНО!' : 'В ШРЕДЕР!';
+      cardAnim.stampColor = approved ? '#00e676' : '#ff2a5f';
+      spawnConfetti(W / 2, H / 2, approved ? '#00e676' : '#ff2a5f');
+      if (combo >= 5) addFloatingText(`ТУРБО-КОМБО x${combo}! (+2)`, '#ffd166');
+      else addFloatingText(approved ? 'Подписано!' : 'Измельчено!', '#fff');
+
+      setTimeout(() => {
+        if (state === 'PLAY') pickNextDoc();
+      }, 130);
+    } else {
+      triggerGameOver(currentDoc.failMsg);
+    }
+  }
+
+  function triggerGameOver(reason) {
+    state = 'OVER';
+    playSfx('fail');
+    shake = 18;
+    document.getElementById('fail-reason').textContent = reason;
+    document.getElementById('final-score').textContent = score;
+    document.getElementById('btn-revive').style.display = canRevive ? 'inline-block' : 'none';
+    document.getElementById('gameover-screen').classList.remove('hidden');
+  }
+
+  function startGame(keepScore = false) {
+    if (!keepScore) {
+      score = 0;
+      combo = 0;
+      canRevive = true;
+      document.getElementById('score').textContent = '0';
+    }
+    particles = [];
+    floatingTexts = [];
+    document.getElementById('start-screen').classList.add('hidden');
+    document.getElementById('gameover-screen').classList.add('hidden');
+    state = 'PLAY';
+    lastTime = performance.now();
+    pickNextDoc();
+  }
+
+  // Управление кнопками, клавиатурой и свайпами
+  document.getElementById('btn-start').onclick = () => startGame(false);
+  document.getElementById('btn-left').onclick = () => handleDecision(false);
+  document.getElementById('btn-right').onclick = () => handleDecision(true);
+
+  window.addEventListener('keydown', (e) => {
+    if (state !== 'PLAY') return;
+    if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A' || e.key === 'ф' || e.key === 'Ф') handleDecision(false);
+    if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D' || e.key === 'в' || e.key === 'В') handleDecision(true);
+  });
+
+  let touchStartX = null;
+  canvas.addEventListener('touchstart', (e) => { touchStartX = e.touches.clientX; }, { passive: true });
+  canvas.addEventListener('touchend', (e) => {
+    if (touchStartX === null || state !== 'PLAY') return;
+    const dx = e.changedTouches.clientX - touchStartX;
+    if (Math.abs(dx) > 40) handleDecision(dx > 0);
+    touchStartX = null;
+  });
+
+  // Монетизация VK Bridge
+  document.getElementById('btn-restart').onclick = () => {
+    if (typeof vkBridge !== 'undefined') {
+      vkBridge.send('VKWebAppShowNativeAds', { ad_format: 'interstitial' })
+        .then(() => startGame(false))
+        .catch(() => startGame(false));
+    } else {
+      startGame(false);
+    }
+  };
+
+  document.getElementById('btn-revive').onclick = () => {
+    const revive = () => {
+      canRevive = false;
+      startGame(true);
+    };
+    if (typeof vkBridge !== 'undefined') {
+      vkBridge.send('VKWebAppShowNativeAds', { ad_format: 'reward' })
+        .then(res => { if (res.result) revive(); })
+        .catch(revive);
+    } else {
+      revive();
+    }
+  };
+
+  function wrapText(text, x, y, maxWidth, lineHeight) {
+    const words = text.split(' ');
+    let line = '';
+    let curY = y;
+    for (let n = 0; n < words.length; n++) {
+      const testLine = line + words[n] + ' ';
+      const metrics = ctx.measureText(testLine);
+      if (metrics.width > maxWidth && n > 0) {
+        ctx.fillText(line, x, curY);
+        line = words[n] + ' ';
+        curY += lineHeight;
+      } else {
+        line = testLine;
+      }
+    }
+    ctx.fillText(line, x, curY);
+  }
+
+  function loop(now) {
+    const dt = Math.min(0.1, (now - lastTime) / 1000);
+    lastTime = now;
+
+    if (state === 'PLAY' && !isTabHidden) {
+      timeLeft -= dt;
+      const pct = Math.max(0, (timeLeft / maxTime) * 100);
+      document.getElementById('timer-fill').style.width = pct + '%';
+      document.getElementById('timer-text').textContent = `ОСТАЛОСЬ: ${Math.max(0, timeLeft).toFixed(1)} СЕК`;
+
+      if (timeLeft <= 0) {
+        triggerGameOver('Время вышло! Часы пробили 18:00, а документ остался лежать на столе.');
+      }
+    }
+
+    // Плавная анимация карточки
+    cardAnim.x += (cardAnim.targetX - cardAnim.x) * 0.22;
+    cardAnim.y += (0 - cardAnim.y) * 0.2;
+    if (shake > 0) shake *= 0.85;
+
+    // Отрисовка фона (офисный стол с тревожной подсветкой при малом времени)
+    ctx.save();
+    if (shake > 0.5) {
+      ctx.translate((Math.random() - 0.5) * shake, (Math.random() - 0.5) * shake);
+    }
+
+    const panic = state === 'PLAY' && timeLeft < 1.2;
+    ctx.fillStyle = panic ? '#23121b' : '#14161f';
+    ctx.fillRect(0, 0, W, H);
+
+    // Сетка стола
+    ctx.strokeStyle = panic ? 'rgba(255, 42, 95, 0.14)' : 'rgba(255, 255, 255, 0.04)';
+    ctx.lineWidth = 1;
+    for (let gx = 0; gx < W; gx += 40) { ctx.beginPath(); ctx.moveTo(gx, 0); ctx.lineTo(gx, H); ctx.stroke(); }
+    for (let gy = 0; gy < H; gy += 40) { ctx.beginPath(); ctx.moveTo(0, gy); ctx.lineTo(W, gy); ctx.stroke(); }
+
+    // Отрисовка документа
+    if (currentDoc && (state === 'PLAY' || state === 'OVER')) {
+      const cardW = Math.min(340, W * 0.84);
+      const cardH = Math.min(360, H * 0.54);
+      const cx = W / 2 + cardAnim.x;
+      const cy = H * 0.47 + cardAnim.y;
+
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate(cardAnim.rot + cardAnim.x * 0.0008);
+
+      // Тень и лист бумаги
+      ctx.shadowBlur = 28;
+      ctx.shadowColor = 'rgba(0,0,0,0.6)';
+      ctx.fillStyle = '#f8f9fa';
+      ctx.beginPath();
+      ctx.roundRect(-cardW / 2, -cardH / 2, cardW, cardH, 16);
+      ctx.fill();
+      ctx.shadowBlur = 0;
+
+      // Шапка документа
+      ctx.fillStyle = '#1e293b';
+      ctx.beginPath();
+      ctx.roundRect(-cardW / 2, -cardH / 2, cardW, 54, [16, 16, 0, 0]);
+      ctx.fill();
+
+      ctx.fillStyle = '#ffd166';
+      ctx.font = 'bold 17px Segoe UI, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(currentDoc.title, 0, -cardH / 2 + 33);
+
+      // Текст документа
+      ctx.fillStyle = '#1e293b';
+      ctx.font = '600 17px Segoe UI, sans-serif';
+      wrapText(currentDoc.text, 0, -cardH / 2 + 95, cardW - 44, 25);
+
+      // Штамп внизу листа
+      ctx.save();
+      ctx.translate(0, cardH / 2 - 48);
+      ctx.rotate(-0.06);
+      const isTrapStamp = currentDoc.stamp.includes('ОДОБРЯТЬ') || currentDoc.stamp.includes('ПОДОЗРИТЕЛЬНО');
+      ctx.strokeStyle = isTrapStamp ? '#d90429' : '#2b2d42';
+      ctx.lineWidth = 2.5;
+      ctx.strokeRect(-105, -18, 210, 34);
+      ctx.fillStyle = isTrapStamp ? '#d90429' : '#2b2d42';
+      ctx.font = 'bold 14px Segoe UI, sans-serif';
+      ctx.fillText(currentDoc.stamp, 0, 4);
+      ctx.restore();
+
+      // Штамп решения игрока (ОДОБРЕНО / В ШРЕДЕР)
+      if (cardAnim.stampText) {
+        ctx.save();
+        ctx.rotate(-0.2);
+        ctx.strokeStyle = cardAnim.stampColor;
+        ctx.lineWidth = 4;
+        ctx.strokeRect(-110, -26, 220, 52);
+        ctx.fillStyle = cardAnim.stampColor;
+        ctx.font = '900 24px Segoe UI, sans-serif';
+        ctx.fillText(cardAnim.stampText, 0, 8);
+        ctx.restore();
+      }
+
+      ctx.restore();
+    }
+
+    // Частицы
+    for (let i = particles.length - 1; i >= 0; i--) {
+      const p = particles[i];
+      p.x += p.vx;
+      p.y += p.vy;
+      p.vy += 0.4;
+      p.life -= 0.03;
+      if (p.life <= 0) { particles.splice(i, 1); continue; }
+      ctx.globalAlpha = p.life;
+      ctx.fillStyle = p.color;
+      ctx.fillRect(p.x, p.y, p.size, p.size);
+    }
+    ctx.globalAlpha = 1;
+
+    // Всплывающие надписи
+    for (let i = floatingTexts.length - 1; i >= 0; i--) {
+      const ft = floatingTexts[i];
+      ft.y += ft.vy;
+      ft.life -= 0.025;
+      if (ft.life <= 0) { floatingTexts.splice(i, 1); continue; }
+      ctx.globalAlpha = ft.life;
+      ctx.fillStyle = ft.color;
+      ctx.font = '900 20px Segoe UI, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(ft.text, ft.x, ft.y);
+    }
+    ctx.globalAlpha = 1;
+
+    ctx.restore();
+    requestAnimationFrame(loop);
+  }
+
+  lastTime = performance.now();
+  requestAnimationFrame(loop);
+</script>
+</body>
+</html>
